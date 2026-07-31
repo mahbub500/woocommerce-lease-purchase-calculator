@@ -93,8 +93,61 @@ class WCLP_Frontend {
 	}
 
 	/**
+	 * Builds a synthetic "Purchase" pricing row from the product's own,
+	 * live WooCommerce price — there is no admin-configured Purchase row
+	 * anymore, so this always reflects the product's actual current price
+	 * (including its current sale price, if any).
+	 *
+	 * @param WC_Product $product Product object.
+	 *
+	 * @return array|null Purchase row, or null if the product has no price set.
+	 */
+	private function get_purchase_row( WC_Product $product ) {
+		$regular_price = $product->get_regular_price();
+
+		if ( '' === $regular_price ) {
+			return null;
+		}
+
+		return array(
+			'type'           => 'purchase',
+			'months'         => 0,
+			'regular_price'  => $regular_price,
+			'discount_price' => $product->is_on_sale() ? $product->get_sale_price() : $regular_price,
+			'description'    => '',
+		);
+	}
+
+	/**
+	 * Returns the full set of selectable pricing options for a product: the
+	 * synthetic Purchase option first, then every enabled Rent row from
+	 * product meta. Purchase is only shown alongside at least one Rent
+	 * option — a product with no lease pricing configured shows no box at
+	 * all and behaves like a normal WooCommerce product.
+	 *
+	 * @param WC_Product $product Product object.
+	 *
+	 * @return array
+	 */
+	private function get_pricing_options( WC_Product $product ) {
+		$rent_rows = $this->get_enabled_rows( $product );
+
+		if ( empty( $rent_rows ) ) {
+			return array();
+		}
+
+		$purchase_row = $this->get_purchase_row( $product );
+
+		if ( null === $purchase_row ) {
+			return $rent_rows;
+		}
+
+		return array( 'purchase' => $purchase_row ) + $rent_rows;
+	}
+
+	/**
 	 * Renders the pricing box for the current product, if it has any
-	 * enabled lease/purchase pricing rows.
+	 * enabled lease pricing rows.
 	 */
 	public function render_pricing_box() {
 		global $product;
@@ -103,7 +156,7 @@ class WCLP_Frontend {
 			return;
 		}
 
-		$enabled_rows = $this->get_enabled_rows( $product );
+		$enabled_rows = $this->get_pricing_options( $product );
 
 		if ( empty( $enabled_rows ) ) {
 			return;
@@ -133,7 +186,7 @@ class WCLP_Frontend {
 			return;
 		}
 
-		$enabled_rows = $this->get_enabled_rows( $product );
+		$enabled_rows = $this->get_pricing_options( $product );
 
 		if ( empty( $enabled_rows ) ) {
 			return;
@@ -158,7 +211,7 @@ class WCLP_Frontend {
 			return $text;
 		}
 
-		$enabled_rows = $this->get_enabled_rows( $product );
+		$enabled_rows = $this->get_pricing_options( $product );
 
 		if ( empty( $enabled_rows ) ) {
 			return $text;
@@ -175,10 +228,10 @@ class WCLP_Frontend {
 	/**
 	 * Renders a single selectable pricing option.
 	 *
-	 * @param int   $product_id  Product ID (used to build a unique input id).
-	 * @param int   $index       This row's original key in product meta (also the radio value).
-	 * @param array $row         Pricing row data.
-	 * @param bool  $is_selected Whether this option should be checked by default.
+	 * @param int        $product_id  Product ID (used to build a unique input id).
+	 * @param int|string $index       This row's original key in product meta ('purchase', or a numeric rent-row key) — also the radio value.
+	 * @param array      $row         Pricing row data.
+	 * @param bool       $is_selected Whether this option should be checked by default.
 	 */
 	private function render_option( $product_id, $index, $row, $is_selected = false ) {
 		$type           = isset( $row['type'] ) && 'rent' === $row['type'] ? 'rent' : 'purchase';
@@ -186,7 +239,7 @@ class WCLP_Frontend {
 		$discount_price = isset( $row['discount_price'] ) ? $row['discount_price'] : '';
 		$has_discount   = '' !== $discount_price && (float) $discount_price !== (float) $regular_price;
 		$price_suffix   = 'rent' === $type ? '/' . esc_html__( 'month', 'woocommerce-lease-purchase-pricing' ) : '';
-		$input_id       = 'wclp_option_' . absint( $product_id ) . '_' . absint( $index );
+		$input_id       = 'wclp_option_' . absint( $product_id ) . '_' . sanitize_html_class( (string) $index );
 
 		$months_label = '';
 

@@ -33,6 +33,12 @@ class WCLP_Cart {
 	 * "wclp_pricing_option" field) and attaches its data to the cart item.
 	 * The stored product itself is never touched.
 	 *
+	 * "Purchase" is a sentinel meaning "use the product's own WooCommerce
+	 * price as-is" — no cart item data is attached for it, so the item goes
+	 * through checkout as an ordinary product line (normal price, no
+	 * pricing-related order item meta), which also means it's automatically
+	 * excluded from the rent-only Lease Orders / My Rentals lists.
+	 *
 	 * @param array $cart_item_data Cart item data being built for this add-to-cart request.
 	 * @param int   $product_id    ID of the product being added to the cart.
 	 *
@@ -45,7 +51,7 @@ class WCLP_Cart {
 
 		$posted_option = sanitize_text_field( wp_unslash( $_POST['wclp_pricing_option'] ) );
 
-		if ( '' === $posted_option ) {
+		if ( '' === $posted_option || 'purchase' === $posted_option ) {
 			return $cart_item_data;
 		}
 

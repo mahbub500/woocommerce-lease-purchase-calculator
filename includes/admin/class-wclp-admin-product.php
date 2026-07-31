@@ -65,7 +65,6 @@ class WCLP_Admin_Product {
 				<table class="widefat wclp-lease-pricing-table">
 					<thead>
 						<tr>
-							<th><?php esc_html_e( 'Pricing Type', 'woocommerce-lease-purchase-pricing' ); ?></th>
 							<th><?php esc_html_e( 'Months', 'woocommerce-lease-purchase-pricing' ); ?></th>
 							<th><?php esc_html_e( 'Regular Price', 'woocommerce-lease-purchase-pricing' ); ?></th>
 							<th><?php esc_html_e( 'Discount Price', 'woocommerce-lease-purchase-pricing' ); ?></th>
@@ -105,6 +104,10 @@ class WCLP_Admin_Product {
 	 * Renders a single pricing row. Used both for existing saved rows and,
 	 * with index `__INDEX__`, as the JS template for newly added rows.
 	 *
+	 * Every row created here is a Rent/lease term — there is no Purchase
+	 * row type to pick anymore; Purchase is shown on the frontend using the
+	 * product's own regular WooCommerce price (see WCLP_Frontend).
+	 *
 	 * @param int|string $index Row index (numeric, or `__INDEX__` placeholder).
 	 * @param array      $row   Row data.
 	 */
@@ -112,7 +115,6 @@ class WCLP_Admin_Product {
 		$row = wp_parse_args(
 			$row,
 			array(
-				'type'           => 'purchase',
 				'months'         => '',
 				'regular_price'  => '',
 				'discount_price' => '',
@@ -121,22 +123,10 @@ class WCLP_Admin_Product {
 			)
 		);
 
-		$is_rent      = 'rent' === $row['type'];
-		$months_class = $is_rent ? '' : 'wclp-hidden';
-		$name_prefix  = 'wclp_lease_pricing[' . esc_attr( $index ) . ']';
+		$name_prefix = 'wclp_lease_pricing[' . esc_attr( $index ) . ']';
 		?>
 		<tr class="wclp-pricing-row">
-			<td class="wclp-col-type">
-				<select class="wclp-pricing-type" name="<?php echo esc_attr( $name_prefix ); ?>[type]">
-					<option value="purchase" <?php selected( $row['type'], 'purchase' ); ?>>
-						<?php esc_html_e( 'Purchase', 'woocommerce-lease-purchase-pricing' ); ?>
-					</option>
-					<option value="rent" <?php selected( $row['type'], 'rent' ); ?>>
-						<?php esc_html_e( 'Rent', 'woocommerce-lease-purchase-pricing' ); ?>
-					</option>
-				</select>
-			</td>
-			<td class="wclp-col-months <?php echo esc_attr( $months_class ); ?>">
+			<td class="wclp-col-months">
 				<input
 					type="number"
 					min="0"
@@ -243,7 +233,10 @@ class WCLP_Admin_Product {
 	}
 
 	/**
-	 * Sanitizes a single posted pricing row.
+	 * Sanitizes a single posted pricing row. Every row is stored as a Rent
+	 * row — 'type' is no longer read from the form (there is no Pricing
+	 * Type field), it's fixed to 'rent' so the rest of the plugin (cart,
+	 * order meta, admin/account rent lists) keeps working unchanged.
 	 *
 	 * @param mixed $posted_row Raw row data from $_POST.
 	 *
@@ -261,28 +254,14 @@ class WCLP_Admin_Product {
 			return null;
 		}
 
-		$type = isset( $posted_row['type'] ) ? sanitize_text_field( $posted_row['type'] ) : 'purchase';
-
-		if ( ! in_array( $type, array( 'purchase', 'rent' ), true ) ) {
-			$type = 'purchase';
-		}
-
-		$discount_price = isset( $posted_row['discount_price'] ) ? wc_format_decimal( sanitize_text_field( $posted_row['discount_price'] ) ) : '';
-		$description    = isset( $posted_row['description'] ) ? sanitize_text_field( $posted_row['description'] ) : '';
-		$enabled        = ! empty( $posted_row['enabled'] ) ? 'yes' : 'no';
-
-		$row = array( 'type' => $type );
-
-		if ( 'rent' === $type ) {
-			$row['months'] = isset( $posted_row['months'] ) ? (string) absint( $posted_row['months'] ) : '0';
-		}
-
-		$row['regular_price']  = $regular_price;
-		$row['discount_price'] = $discount_price;
-		$row['description']    = $description;
-		$row['enabled']        = $enabled;
-
-		return $row;
+		return array(
+			'type'           => 'rent',
+			'months'         => isset( $posted_row['months'] ) ? (string) absint( $posted_row['months'] ) : '0',
+			'regular_price'  => $regular_price,
+			'discount_price' => isset( $posted_row['discount_price'] ) ? wc_format_decimal( sanitize_text_field( $posted_row['discount_price'] ) ) : '',
+			'description'    => isset( $posted_row['description'] ) ? sanitize_text_field( $posted_row['description'] ) : '',
+			'enabled'        => ! empty( $posted_row['enabled'] ) ? 'yes' : 'no',
+		);
 	}
 
 	/**
