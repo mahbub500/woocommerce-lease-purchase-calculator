@@ -18,10 +18,12 @@ class WCLP_Frontend {
 	public function __construct() {
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 		add_action( 'woocommerce_single_product_summary', array( $this, 'render_pricing_box' ), 25 );
+		add_action( 'woocommerce_before_add_to_cart_button', array( $this, 'render_selected_option_field' ) );
+		add_filter( 'woocommerce_product_single_add_to_cart_text', array( $this, 'filter_add_to_cart_text' ), 10, 2 );
 	}
 
 	/**
-	 * Enqueues the frontend stylesheet, only on product pages.
+	 * Enqueues frontend assets, only on product pages.
 	 */
 	public function enqueue_assets() {
 		if ( ! is_product() ) {
@@ -29,6 +31,41 @@ class WCLP_Frontend {
 		}
 
 		wp_enqueue_style( 'wclp-frontend', WCLP_PLUGIN_URL . 'assets/css/frontend.css', array(), WCLP_VERSION );
+
+		wp_enqueue_script( 'wclp-frontend', WCLP_PLUGIN_URL . 'assets/js/frontend.js', array(), WCLP_VERSION, true );
+
+		wp_localize_script(
+			'wclp-frontend',
+			'wclpFrontend',
+			array(
+				'buyNowText'  => __( 'Buy Now', 'woocommerce-lease-purchase-pricing' ),
+				'rentNowText' => __( 'Rent Now', 'woocommerce-lease-purchase-pricing' ),
+			)
+		);
+	}
+
+	/**
+	 * Returns the enabled lease/purchase pricing rows for a product.
+	 *
+	 * @param WC_Product $product Product object.
+	 *
+	 * @return array
+	 */
+	private function get_enabled_rows( WC_Product $product ) {
+		$rows = get_post_meta( $product->get_id(), WCLP_Admin_Product::META_KEY, true );
+
+		if ( ! is_array( $rows ) ) {
+			return array();
+		}
+
+		return array_values(
+			array_filter(
+				$rows,
+				function ( $row ) {
+					return is_array( $row ) && ! empty( $row['enabled'] ) && 'yes' === $row['enabled'];
+				}
+			)
+		);
 	}
 
 	/**
@@ -42,20 +79,7 @@ class WCLP_Frontend {
 			return;
 		}
 
-		$rows = get_post_meta( $product->get_id(), WCLP_Admin_Product::META_KEY, true );
-
-		if ( ! is_array( $rows ) || empty( $rows ) ) {
-			return;
-		}
-
-		$enabled_rows = array_values(
-			array_filter(
-				$rows,
-				function ( $row ) {
-					return is_array( $row ) && ! empty( $row['enabled'] ) && 'yes' === $row['enabled'];
-				}
-			)
-		);
+		$enabled_rows = $this->get_enabled_rows( $product );
 
 		if ( empty( $enabled_rows ) ) {
 			return;
@@ -69,6 +93,55 @@ class WCLP_Frontend {
 			?>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Outputs a hidden field, inside the add-to-cart form, that holds the
+	 * currently selected pricing option index. Kept in sync with the
+	 * pricing box radios by frontend.js.
+	 */
+	public function render_selected_option_field() {
+		global $product;
+
+		if ( ! $product instanceof WC_Product || ! $product->is_type( 'simple' ) ) {
+			return;
+		}
+
+		if ( empty( $this->get_enabled_rows( $product ) ) ) {
+			return;
+		}
+		?>
+		<input type="hidden" id="wclp_selected_pricing_option" name="wclp_pricing_option" value="0" />
+		<?php
+	}
+
+	/**
+	 * Sets the initial Add to Cart button label to match the pricing option
+	 * that is selected by default (the first enabled row). frontend.js takes
+	 * over from here whenever the customer changes the selection.
+	 *
+	 * @param string     $text    Default button text.
+	 * @param WC_Product $product Product object.
+	 *
+	 * @return string
+	 */
+	public function filter_add_to_cart_text( $text, $product ) {
+		if ( ! $product instanceof WC_Product || ! $product->is_type( 'simple' ) ) {
+			return $text;
+		}
+
+		$enabled_rows = $this->get_enabled_rows( $product );
+
+		if ( empty( $enabled_rows ) ) {
+			return $text;
+		}
+
+		$first_row = reset( $enabled_rows );
+		$type      = isset( $first_row['type'] ) && 'rent' === $first_row['type'] ? 'rent' : 'purchase';
+
+		return 'rent' === $type
+			? __( 'Rent Now', 'woocommerce-lease-purchase-pricing' )
+			: __( 'Buy Now', 'woocommerce-lease-purchase-pricing' );
 	}
 
 	/**
@@ -100,6 +173,7 @@ class WCLP_Frontend {
 				id="<?php echo esc_attr( $input_id ); ?>"
 				name="wclp_pricing_option"
 				value="<?php echo esc_attr( $index ); ?>"
+				data-type="<?php echo esc_attr( $type ); ?>"
 				<?php checked( 0, $index ); ?>
 			/>
 			<label for="<?php echo esc_attr( $input_id ); ?>" class="wclp-option-content">
