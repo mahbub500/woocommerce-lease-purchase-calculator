@@ -31,6 +31,27 @@
 	text-align: right;
 }
 
+/*
+ * WooCommerce's own admin CSS floats every ".form-field label" to 150px
+ * wide, for the usual "short label beside a separate input" layout. Our
+ * checkbox field wraps both the input and a full sentence in one label, so
+ * without this override the text gets squeezed into that narrow column and
+ * wraps across multiple lines. #lease_pricing_data (an ID) keeps this
+ * override's specificity above WooCommerce's regardless of stylesheet load order.
+ */
+#lease_pricing_data .wclp-show-bullet-points-field label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	float: none;
+	width: auto;
+	padding-top: 0;
+}
+
+#lease_pricing_data .wclp-show-bullet-points-field input[type="checkbox"] {
+	margin: 0;
+}
+
 .wclp-bullet-points-preview {
 	margin: 4px 0 0 24px;
 	padding: 0;
