@@ -56,6 +56,10 @@ final class WCLP_Plugin {
 
 		$this->includes();
 
+		// Cart hooks must run in both frontend and admin-ajax contexts
+		// (coupon apply, cart-fragment refresh, checkout order review).
+		new WCLP_Cart();
+
 		if ( is_admin() ) {
 			new WCLP_Admin_Product();
 		} else {
@@ -69,6 +73,7 @@ final class WCLP_Plugin {
 	private function includes() {
 		require_once WCLP_PLUGIN_DIR . 'includes/admin/class-wclp-admin-product.php';
 		require_once WCLP_PLUGIN_DIR . 'includes/class-wclp-frontend.php';
+		require_once WCLP_PLUGIN_DIR . 'includes/class-wclp-cart.php';
 	}
 
 	/**
