@@ -17,7 +17,7 @@ class WCLP_Admin_Product {
 	 *
 	 * @var string
 	 */
-	const META_KEY = '_wclp_lease_pricing';
+	const META_KEY = '_wc_lease_pricing';
 
 	/**
 	 * Hooks everything up.
@@ -112,12 +112,12 @@ class WCLP_Admin_Product {
 		$row = wp_parse_args(
 			$row,
 			array(
-				'type'          => 'purchase',
-				'months'        => '',
-				'regular_price' => '',
-				'sale_price'    => '',
-				'description'   => '',
-				'enabled'       => 'yes',
+				'type'           => 'purchase',
+				'months'         => '',
+				'regular_price'  => '',
+				'discount_price' => '',
+				'description'    => '',
+				'enabled'        => 'yes',
 			)
 		);
 
@@ -155,13 +155,13 @@ class WCLP_Admin_Product {
 					value="<?php echo esc_attr( $row['regular_price'] ); ?>"
 				/>
 			</td>
-			<td class="wclp-col-sale-price">
+			<td class="wclp-col-discount-price">
 				<input
 					type="text"
 					inputmode="decimal"
 					class="wc_input_price"
-					name="<?php echo esc_attr( $name_prefix ); ?>[sale_price]"
-					value="<?php echo esc_attr( $row['sale_price'] ); ?>"
+					name="<?php echo esc_attr( $name_prefix ); ?>[discount_price]"
+					value="<?php echo esc_attr( $row['discount_price'] ); ?>"
 				/>
 			</td>
 			<td class="wclp-col-description">
@@ -198,6 +198,12 @@ class WCLP_Admin_Product {
 	 * @param int $post_id Product ID being saved.
 	 */
 	public function save( $post_id ) {
+		// Validate the nonce WooCommerce renders for the Product Data metabox.
+		if ( ! isset( $_POST['woocommerce_meta_nonce'] ) ||
+			! wp_verify_nonce( wp_unslash( $_POST['woocommerce_meta_nonce'] ), 'woocommerce_save_data' ) ) {
+			return;
+		}
+
 		if ( ! current_user_can( 'edit_product', $post_id ) ) {
 			return;
 		}
@@ -219,41 +225,64 @@ class WCLP_Admin_Product {
 		$rows        = array();
 
 		foreach ( $posted_rows as $posted_row ) {
-			if ( ! is_array( $posted_row ) ) {
+			$row = $this->sanitize_row( $posted_row );
+
+			// Ignore empty rows (no regular price entered).
+			if ( null === $row ) {
 				continue;
 			}
 
-			$type = isset( $posted_row['type'] ) ? sanitize_text_field( $posted_row['type'] ) : 'purchase';
-
-			if ( ! in_array( $type, array( 'purchase', 'rent' ), true ) ) {
-				$type = 'purchase';
-			}
-
-			$regular_price = isset( $posted_row['regular_price'] ) ? wc_format_decimal( sanitize_text_field( $posted_row['regular_price'] ) ) : '';
-			$sale_price    = isset( $posted_row['sale_price'] ) ? wc_format_decimal( sanitize_text_field( $posted_row['sale_price'] ) ) : '';
-
-			// Skip rows the admin left completely blank.
-			if ( '' === $regular_price && '' === $sale_price ) {
-				continue;
-			}
-
-			$rows[] = array(
-				'type'          => $type,
-				'months'        => 'rent' === $type && isset( $posted_row['months'] ) ? absint( $posted_row['months'] ) : 0,
-				'regular_price' => $regular_price,
-				'sale_price'    => $sale_price,
-				'description'   => isset( $posted_row['description'] ) ? sanitize_text_field( $posted_row['description'] ) : '',
-				'enabled'       => ! empty( $posted_row['enabled'] ) ? 'yes' : 'no',
-			);
+			$rows[] = $row;
 		}
-
-		$rows = array_values( $rows );
 
 		if ( empty( $rows ) ) {
 			delete_post_meta( $post_id, self::META_KEY );
 		} else {
-			update_post_meta( $post_id, self::META_KEY, $rows );
+			update_post_meta( $post_id, self::META_KEY, array_values( $rows ) );
 		}
+	}
+
+	/**
+	 * Sanitizes a single posted pricing row.
+	 *
+	 * @param mixed $posted_row Raw row data from $_POST.
+	 *
+	 * @return array|null Sanitized row, or null if the row is empty/invalid.
+	 */
+	private function sanitize_row( $posted_row ) {
+		if ( ! is_array( $posted_row ) ) {
+			return null;
+		}
+
+		$regular_price = isset( $posted_row['regular_price'] ) ? wc_format_decimal( sanitize_text_field( $posted_row['regular_price'] ) ) : '';
+
+		// A row without a regular price is considered empty and is ignored.
+		if ( '' === $regular_price ) {
+			return null;
+		}
+
+		$type = isset( $posted_row['type'] ) ? sanitize_text_field( $posted_row['type'] ) : 'purchase';
+
+		if ( ! in_array( $type, array( 'purchase', 'rent' ), true ) ) {
+			$type = 'purchase';
+		}
+
+		$discount_price = isset( $posted_row['discount_price'] ) ? wc_format_decimal( sanitize_text_field( $posted_row['discount_price'] ) ) : '';
+		$description    = isset( $posted_row['description'] ) ? sanitize_text_field( $posted_row['description'] ) : '';
+		$enabled        = ! empty( $posted_row['enabled'] ) ? 'yes' : 'no';
+
+		$row = array( 'type' => $type );
+
+		if ( 'rent' === $type ) {
+			$row['months'] = isset( $posted_row['months'] ) ? (string) absint( $posted_row['months'] ) : '0';
+		}
+
+		$row['regular_price']  = $regular_price;
+		$row['discount_price'] = $discount_price;
+		$row['description']    = $description;
+		$row['enabled']        = $enabled;
+
+		return $row;
 	}
 
 	/**
