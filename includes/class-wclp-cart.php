@@ -25,6 +25,7 @@ class WCLP_Cart {
 	public function __construct() {
 		add_filter( 'woocommerce_add_cart_item_data', array( $this, 'add_cart_item_data' ), 10, 2 );
 		add_action( 'woocommerce_before_calculate_totals', array( $this, 'apply_cart_item_price' ) );
+		add_filter( 'woocommerce_get_item_data', array( $this, 'add_item_data' ), 10, 2 );
 	}
 
 	/**
@@ -130,5 +131,58 @@ class WCLP_Cart {
 
 			$cart_item['data']->set_price( $price );
 		}
+	}
+
+	/**
+	 * Displays the selected pricing option under the product title on the
+	 * cart and checkout pages (Purchase/Rent, months, regular and
+	 * discounted price), sourced entirely from the cart item data stored
+	 * in add_cart_item_data().
+	 *
+	 * @param array $item_data Existing cart item display rows.
+	 * @param array $cart_item Cart item.
+	 *
+	 * @return array
+	 */
+	public function add_item_data( $item_data, $cart_item ) {
+		if ( empty( $cart_item[ self::CART_ITEM_KEY ] ) ) {
+			return $item_data;
+		}
+
+		$pricing = $cart_item[ self::CART_ITEM_KEY ];
+		$is_rent = 'rent' === $pricing['pricing_type'];
+
+		$item_data[] = array(
+			'name'  => '',
+			'value' => $is_rent
+				? esc_html__( 'Rent', 'woocommerce-lease-purchase-pricing' )
+				: esc_html__( 'Purchase', 'woocommerce-lease-purchase-pricing' ),
+		);
+
+		if ( $is_rent && $pricing['months'] > 0 ) {
+			$months = absint( $pricing['months'] );
+
+			$item_data[] = array(
+				'name'  => '',
+				/* translators: %s: number of months */
+				'value' => sprintf( esc_html( _n( '%s Month', '%s Months', $months, 'woocommerce-lease-purchase-pricing' ) ), number_format_i18n( $months ) ),
+			);
+		}
+
+		$price_suffix = $is_rent ? '/' . esc_html__( 'month', 'woocommerce-lease-purchase-pricing' ) : '';
+
+		$item_data[] = array(
+			'name'  => '',
+			/* translators: %s: regular price, struck through */
+			'value' => sprintf( esc_html__( 'Regular %s', 'woocommerce-lease-purchase-pricing' ), '<del>' . wc_price( $pricing['regular_price'] ) . '</del>' ),
+		);
+
+		$item_data[] = array(
+			'name'  => '',
+			/* translators: %s: discounted price */
+			'value' => sprintf( esc_html__( 'Now %s', 'woocommerce-lease-purchase-pricing' ), '<ins>' . wc_price( $pricing['discount_price'] ) . '</ins>' . $price_suffix ),
+		);
+
+		return $item_data;
 	}
 }
