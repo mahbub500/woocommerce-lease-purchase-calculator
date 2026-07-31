@@ -30,3 +30,15 @@
 	width: 90px;
 	text-align: right;
 }
+
+.wclp-bullet-points-preview {
+	margin: 4px 0 0 24px;
+	padding: 0;
+	list-style: disc;
+	color: #50575e;
+	font-size: 13px;
+}
+
+.wclp-bullet-points-preview li {
+	margin-bottom: 4px;
+}

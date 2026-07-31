@@ -18,6 +18,7 @@ class WCLP_Frontend {
 	public function __construct() {
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 		add_action( 'woocommerce_single_product_summary', array( $this, 'render_pricing_box' ), 25 );
+		add_action( 'woocommerce_single_product_summary', array( $this, 'render_bullet_points' ), 26 );
 		add_action( 'woocommerce_before_add_to_cart_button', array( $this, 'render_selected_option_field' ) );
 		add_filter( 'woocommerce_product_single_add_to_cart_text', array( $this, 'filter_add_to_cart_text' ), 10, 2 );
 	}
@@ -171,6 +172,31 @@ class WCLP_Frontend {
 			}
 			?>
 		</div>
+		<?php
+	}
+
+	/**
+	 * Renders the fixed "standard bullet points" list below the pricing box,
+	 * when enabled for this product via the Lease Pricing tab checkbox. The
+	 * wording itself comes from WCLP_Admin_Product::get_bullet_points(), the
+	 * single source also used for the admin preview.
+	 */
+	public function render_bullet_points() {
+		global $product;
+
+		if ( ! $product instanceof WC_Product || ! $product->is_type( 'simple' ) ) {
+			return;
+		}
+
+		if ( 'yes' !== get_post_meta( $product->get_id(), WCLP_Admin_Product::BULLET_POINTS_META_KEY, true ) ) {
+			return;
+		}
+		?>
+		<ul class="wclp-standard-bullets">
+			<?php foreach ( WCLP_Admin_Product::get_bullet_points() as $bullet ) : ?>
+				<li><?php echo esc_html( $bullet ); ?></li>
+			<?php endforeach; ?>
+		</ul>
 		<?php
 	}
 

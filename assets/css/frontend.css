@@ -136,3 +136,25 @@
 		flex-basis: 100%;
 	}
 }
+
+.wclp-standard-bullets {
+	margin: 0 0 24px;
+	padding: 0;
+	list-style: none;
+}
+
+.wclp-standard-bullets li {
+	position: relative;
+	padding-left: 26px;
+	margin-bottom: 8px;
+	line-height: 1.5;
+}
+
+.wclp-standard-bullets li::before {
+	content: "\2714";
+	position: absolute;
+	top: 0;
+	left: 0;
+	color: #15803d;
+	font-weight: 700;
+}

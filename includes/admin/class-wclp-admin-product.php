@@ -20,6 +20,13 @@ class WCLP_Admin_Product {
 	const META_KEY = '_wc_lease_pricing';
 
 	/**
+	 * Post meta key for the "show standard bullet points" toggle.
+	 *
+	 * @var string
+	 */
+	const BULLET_POINTS_META_KEY = '_wclp_show_bullet_points';
+
+	/**
 	 * Hooks everything up.
 	 */
 	public function __construct() {
@@ -49,6 +56,24 @@ class WCLP_Admin_Product {
 	}
 
 	/**
+	 * The fixed "standard bullet points" copy. Shared, single source of
+	 * truth for both the admin preview (render_panel()) and the frontend
+	 * display (WCLP_Frontend::render_bullet_points()), so the two can never
+	 * drift out of sync.
+	 *
+	 * @return string[]
+	 */
+	public static function get_bullet_points() {
+		return array(
+			__( 'Premium Swiss-quality coffee machine for the workplace', 'woocommerce-lease-purchase-pricing' ),
+			__( 'Full-service lease contract managed by our official service partner', 'woocommerce-lease-purchase-pricing' ),
+			__( 'Includes a complimentary tasting package of our signature Medium Roast and Dark Roast coffee blends', 'woocommerce-lease-purchase-pricing' ),
+			__( 'Customized ingredient plans (coffee beans, milk, sugar, etc.) available with your quotation', 'woocommerce-lease-purchase-pricing' ),
+			__( 'All prices are exclusive of VAT', 'woocommerce-lease-purchase-pricing' ),
+		);
+	}
+
+	/**
 	 * Renders the panel markup for the "Lease Pricing" tab.
 	 */
 	public function render_panel() {
@@ -59,8 +84,30 @@ class WCLP_Admin_Product {
 		if ( ! is_array( $rows ) ) {
 			$rows = array();
 		}
+
+		$show_bullet_points = get_post_meta( $post->ID, self::BULLET_POINTS_META_KEY, true );
 		?>
 		<div id="lease_pricing_data" class="panel woocommerce_options_panel">
+			<div class="options_group">
+				<p class="form-field wclp-show-bullet-points-field">
+					<label for="wclp_show_bullet_points">
+						<input
+							type="checkbox"
+							id="wclp_show_bullet_points"
+							name="wclp_show_bullet_points"
+							value="yes"
+							<?php checked( $show_bullet_points, 'yes' ); ?>
+						/>
+						<?php esc_html_e( 'Show standard bullet points below pricing on the product page', 'woocommerce-lease-purchase-pricing' ); ?>
+					</label>
+				</p>
+				<p class="description"><?php esc_html_e( 'This is the fixed text customers will see (shared across all products):', 'woocommerce-lease-purchase-pricing' ); ?></p>
+				<ul class="wclp-bullet-points-preview">
+					<?php foreach ( self::get_bullet_points() as $bullet ) : ?>
+						<li><?php echo esc_html( $bullet ); ?></li>
+					<?php endforeach; ?>
+				</ul>
+			</div>
 			<div class="options_group wclp-lease-pricing-group">
 				<table class="widefat wclp-lease-pricing-table">
 					<thead>
@@ -203,9 +250,34 @@ class WCLP_Admin_Product {
 
 		if ( 'simple' !== $product_type ) {
 			delete_post_meta( $post_id, self::META_KEY );
+			delete_post_meta( $post_id, self::BULLET_POINTS_META_KEY );
 			return;
 		}
 
+		$this->save_bullet_points_toggle( $post_id );
+		$this->save_pricing_rows( $post_id );
+	}
+
+	/**
+	 * Saves the "show standard bullet points" checkbox.
+	 *
+	 * @param int $post_id Product ID being saved.
+	 */
+	private function save_bullet_points_toggle( $post_id ) {
+		$show = ! empty( $_POST['wclp_show_bullet_points'] ) ? 'yes' : 'no';
+
+		update_post_meta( $post_id, self::BULLET_POINTS_META_KEY, $show );
+	}
+
+	/**
+	 * Sanitizes and saves the pricing rows into a single serialized meta field.
+	 *
+	 * WordPress automatically serializes array values passed to update_post_meta(),
+	 * so no manual serialize()/unserialize() calls are needed.
+	 *
+	 * @param int $post_id Product ID being saved.
+	 */
+	private function save_pricing_rows( $post_id ) {
 		if ( ! isset( $_POST['wclp_lease_pricing'] ) || ! is_array( $_POST['wclp_lease_pricing'] ) ) {
 			delete_post_meta( $post_id, self::META_KEY );
 			return;
