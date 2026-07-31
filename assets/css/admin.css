@@ -1,0 +1,36 @@
+.wclp-lease-pricing-table {
+	border-collapse: collapse;
+	margin-bottom: 10px;
+}
+
+.wclp-lease-pricing-table th,
+.wclp-lease-pricing-table td {
+	padding: 8px;
+	vertical-align: middle;
+}
+
+.wclp-lease-pricing-table input[type="text"],
+.wclp-lease-pricing-table input[type="number"],
+.wclp-lease-pricing-table select {
+	width: 100%;
+}
+
+.wclp-col-months,
+.wclp-col-regular-price,
+.wclp-col-sale-price {
+	width: 110px;
+}
+
+.wclp-col-enabled {
+	width: 60px;
+	text-align: center;
+}
+
+.wclp-col-remove {
+	width: 90px;
+	text-align: right;
+}
+
+.wclp-hidden {
+	display: none !important;
+}
