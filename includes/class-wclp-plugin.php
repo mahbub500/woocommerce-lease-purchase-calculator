@@ -58,6 +58,8 @@ final class WCLP_Plugin {
 
 		if ( is_admin() ) {
 			new WCLP_Admin_Product();
+		} else {
+			new WCLP_Frontend();
 		}
 	}
 
@@ -66,6 +68,7 @@ final class WCLP_Plugin {
 	 */
 	private function includes() {
 		require_once WCLP_PLUGIN_DIR . 'includes/admin/class-wclp-admin-product.php';
+		require_once WCLP_PLUGIN_DIR . 'includes/class-wclp-frontend.php';
 	}
 
 	/**
