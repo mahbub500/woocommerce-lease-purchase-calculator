@@ -200,7 +200,7 @@ class WCLP_Admin_Product {
 	public function save( $post_id ) {
 		// Validate the nonce WooCommerce renders for the Product Data metabox.
 		if ( ! isset( $_POST['woocommerce_meta_nonce'] ) ||
-			! wp_verify_nonce( wp_unslash( $_POST['woocommerce_meta_nonce'] ), 'woocommerce_save_data' ) ) {
+			! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['woocommerce_meta_nonce'] ) ), 'woocommerce_save_data' ) ) {
 			return;
 		}
 

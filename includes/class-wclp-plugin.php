@@ -58,15 +58,18 @@ final class WCLP_Plugin {
 
 		// Cart and order hooks must run in both frontend and admin-ajax
 		// contexts (coupon apply, cart-fragment refresh, checkout order review).
+		// My Account also registers its rewrite endpoint here (not only on the
+		// frontend) because WordPress can rebuild rewrite rules from wp-admin
+		// too (e.g. saving Permalinks settings) and the endpoint must survive that.
 		new WCLP_Cart();
 		new WCLP_Order();
+		new WCLP_My_Account();
 
 		if ( is_admin() ) {
 			new WCLP_Admin_Product();
 			new WCLP_Admin_Lease_Orders();
 		} else {
 			new WCLP_Frontend();
-			new WCLP_My_Account();
 		}
 	}
 
@@ -74,6 +77,7 @@ final class WCLP_Plugin {
 	 * Requires all class files needed by the plugin.
 	 */
 	private function includes() {
+		require_once WCLP_PLUGIN_DIR . 'includes/class-wclp-rentals.php';
 		require_once WCLP_PLUGIN_DIR . 'includes/admin/class-wclp-admin-product.php';
 		require_once WCLP_PLUGIN_DIR . 'includes/admin/class-wclp-admin-lease-orders.php';
 		require_once WCLP_PLUGIN_DIR . 'includes/class-wclp-frontend.php';

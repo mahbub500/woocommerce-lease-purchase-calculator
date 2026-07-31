@@ -11,6 +11,8 @@ if ( ! class_exists( 'WP_List_Table' ) ) {
 	require_once ABSPATH . 'wp-admin/includes/class-wp-list-table.php';
 }
 
+require_once WCLP_PLUGIN_DIR . 'includes/class-wclp-rentals.php';
+
 /**
  * Class WCLP_Lease_Orders_List_Table.
  */
@@ -92,64 +94,34 @@ class WCLP_Lease_Orders_List_Table extends WP_List_Table {
 	}
 
 	/**
-	 * Queries WooCommerce's own order item tables for rented line items and
-	 * hydrates each with its parent order's customer/date/status data.
-	 *
-	 * Reads only from WooCommerce's existing woocommerce_order_items /
-	 * woocommerce_order_itemmeta tables — no custom table is created. These
-	 * tables are unaffected by HPOS, and wc_get_order() abstracts the order
-	 * itself so this works whether HPOS is enabled or not.
+	 * Fetches and hydrates every rented line item across all orders, via the
+	 * shared WCLP_Rentals query helper.
 	 *
 	 * @return array
 	 */
 	private function get_rented_items() {
-		global $wpdb;
-
-		$rows = $wpdb->get_results(
-			"SELECT
-				oi.order_item_id,
-				oi.order_id,
-				oi.order_item_name AS product_name,
-				pmonths.meta_value AS months,
-				pdiscount.meta_value AS discount_price,
-				pregular.meta_value AS regular_price
-			FROM {$wpdb->prefix}woocommerce_order_items oi
-			INNER JOIN {$wpdb->prefix}woocommerce_order_itemmeta ptype
-				ON ptype.order_item_id = oi.order_item_id AND ptype.meta_key = '_wclp_pricing_type'
-			LEFT JOIN {$wpdb->prefix}woocommerce_order_itemmeta pmonths
-				ON pmonths.order_item_id = oi.order_item_id AND pmonths.meta_key = '_wclp_months'
-			LEFT JOIN {$wpdb->prefix}woocommerce_order_itemmeta pdiscount
-				ON pdiscount.order_item_id = oi.order_item_id AND pdiscount.meta_key = '_wclp_discount_price'
-			LEFT JOIN {$wpdb->prefix}woocommerce_order_itemmeta pregular
-				ON pregular.order_item_id = oi.order_item_id AND pregular.meta_key = '_wclp_regular_price'
-			WHERE oi.order_item_type = 'line_item' AND ptype.meta_value = 'rent'
-			ORDER BY oi.order_item_id DESC",
-			ARRAY_A
-		);
-
 		$items = array();
 
-		foreach ( (array) $rows as $row ) {
-			$order = wc_get_order( $row['order_id'] );
+		foreach ( WCLP_Rentals::get_rented_line_items() as $row ) {
+			$hydrated = WCLP_Rentals::hydrate_row( $row );
 
-			if ( ! $order instanceof WC_Order ) {
+			if ( null === $hydrated ) {
 				continue;
 			}
 
-			$monthly_price = '' !== $row['discount_price'] ? $row['discount_price'] : $row['regular_price'];
+			$order         = $hydrated['order'];
 			$customer_name = trim( $order->get_formatted_billing_full_name() );
-			$date_created  = $order->get_date_created();
 
 			$items[] = array(
 				'order_id'      => $order->get_id(),
 				'edit_url'      => $order->get_edit_order_url(),
 				'customer'      => '' !== $customer_name ? $customer_name : __( 'Guest', 'woocommerce-lease-purchase-pricing' ),
 				'email'         => $order->get_billing_email(),
-				'product'       => $row['product_name'],
-				'months'        => absint( $row['months'] ),
-				'monthly_price' => $monthly_price,
-				'order_date'    => $date_created ? $date_created->date_i18n( get_option( 'date_format' ) ) : '',
-				'status'        => wc_get_order_status_name( $order->get_status() ),
+				'product'       => $hydrated['product'],
+				'months'        => $hydrated['months'],
+				'monthly_price' => $hydrated['monthly_price'],
+				'order_date'    => $hydrated['order_date'],
+				'status'        => $hydrated['status'],
 			);
 		}
 

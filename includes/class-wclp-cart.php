@@ -39,11 +39,17 @@ class WCLP_Cart {
 	 * @return array
 	 */
 	public function add_cart_item_data( $cart_item_data, $product_id ) {
-		if ( ! isset( $_POST['wclp_pricing_option'] ) || '' === $_POST['wclp_pricing_option'] ) {
+		if ( ! isset( $_POST['wclp_pricing_option'] ) ) {
 			return $cart_item_data;
 		}
 
-		$index = absint( wp_unslash( $_POST['wclp_pricing_option'] ) );
+		$posted_option = sanitize_text_field( wp_unslash( $_POST['wclp_pricing_option'] ) );
+
+		if ( '' === $posted_option ) {
+			return $cart_item_data;
+		}
+
+		$index = absint( $posted_option );
 		$row   = $this->get_pricing_row( $product_id, $index );
 
 		if ( null === $row ) {

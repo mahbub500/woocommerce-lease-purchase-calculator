@@ -45,27 +45,51 @@ class WCLP_Frontend {
 	}
 
 	/**
-	 * Returns the enabled lease/purchase pricing rows for a product.
+	 * Per-request cache of enabled rows, keyed by product ID, so repeated
+	 * calls for the same product (pricing box, hidden field, button text)
+	 * don't re-filter the same meta three times.
+	 *
+	 * @var array
+	 */
+	private $enabled_rows_cache = array();
+
+	/**
+	 * Returns the enabled lease/purchase pricing rows for a product, keyed
+	 * by their original position in product meta.
+	 *
+	 * Original keys are deliberately preserved (no array_values() re-index)
+	 * because the radio value built from these keys must match the index
+	 * WCLP_Cart::get_pricing_row() looks up against the full, unfiltered
+	 * meta array — re-indexing here would let a disabled row silently shift
+	 * a customer's selection onto the wrong pricing row.
 	 *
 	 * @param WC_Product $product Product object.
 	 *
 	 * @return array
 	 */
 	private function get_enabled_rows( WC_Product $product ) {
-		$rows = get_post_meta( $product->get_id(), WCLP_Admin_Product::META_KEY, true );
+		$product_id = $product->get_id();
 
-		if ( ! is_array( $rows ) ) {
-			return array();
+		if ( isset( $this->enabled_rows_cache[ $product_id ] ) ) {
+			return $this->enabled_rows_cache[ $product_id ];
 		}
 
-		return array_values(
-			array_filter(
-				$rows,
-				function ( $row ) {
-					return is_array( $row ) && ! empty( $row['enabled'] ) && 'yes' === $row['enabled'];
-				}
-			)
+		$rows = get_post_meta( $product_id, WCLP_Admin_Product::META_KEY, true );
+
+		if ( ! is_array( $rows ) ) {
+			$rows = array();
+		}
+
+		$enabled_rows = array_filter(
+			$rows,
+			function ( $row ) {
+				return is_array( $row ) && ! empty( $row['enabled'] ) && 'yes' === $row['enabled'];
+			}
 		);
+
+		$this->enabled_rows_cache[ $product_id ] = $enabled_rows;
+
+		return $enabled_rows;
 	}
 
 	/**
@@ -84,11 +108,13 @@ class WCLP_Frontend {
 		if ( empty( $enabled_rows ) ) {
 			return;
 		}
+
+		$default_key = array_key_first( $enabled_rows );
 		?>
 		<div class="wclp-pricing-box">
 			<?php
 			foreach ( $enabled_rows as $index => $row ) {
-				$this->render_option( $product->get_id(), $index, $row );
+				$this->render_option( $product->get_id(), $index, $row, $index === $default_key );
 			}
 			?>
 		</div>
@@ -107,11 +133,13 @@ class WCLP_Frontend {
 			return;
 		}
 
-		if ( empty( $this->get_enabled_rows( $product ) ) ) {
+		$enabled_rows = $this->get_enabled_rows( $product );
+
+		if ( empty( $enabled_rows ) ) {
 			return;
 		}
 		?>
-		<input type="hidden" id="wclp_selected_pricing_option" name="wclp_pricing_option" value="0" />
+		<input type="hidden" id="wclp_selected_pricing_option" name="wclp_pricing_option" value="<?php echo esc_attr( array_key_first( $enabled_rows ) ); ?>" />
 		<?php
 	}
 
@@ -147,11 +175,12 @@ class WCLP_Frontend {
 	/**
 	 * Renders a single selectable pricing option.
 	 *
-	 * @param int   $product_id Product ID (used to build a unique input id).
-	 * @param int   $index      Position of this row among the enabled rows.
-	 * @param array $row        Pricing row data.
+	 * @param int   $product_id  Product ID (used to build a unique input id).
+	 * @param int   $index       This row's original key in product meta (also the radio value).
+	 * @param array $row         Pricing row data.
+	 * @param bool  $is_selected Whether this option should be checked by default.
 	 */
-	private function render_option( $product_id, $index, $row ) {
+	private function render_option( $product_id, $index, $row, $is_selected = false ) {
 		$type           = isset( $row['type'] ) && 'rent' === $row['type'] ? 'rent' : 'purchase';
 		$regular_price  = isset( $row['regular_price'] ) ? $row['regular_price'] : '';
 		$discount_price = isset( $row['discount_price'] ) ? $row['discount_price'] : '';
@@ -174,7 +203,7 @@ class WCLP_Frontend {
 				name="wclp_pricing_option"
 				value="<?php echo esc_attr( $index ); ?>"
 				data-type="<?php echo esc_attr( $type ); ?>"
-				<?php checked( 0, $index ); ?>
+				<?php checked( $is_selected ); ?>
 			/>
 			<label for="<?php echo esc_attr( $input_id ); ?>" class="wclp-option-content">
 				<span class="wclp-option-heading">

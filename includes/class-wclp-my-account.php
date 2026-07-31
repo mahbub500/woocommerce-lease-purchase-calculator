@@ -167,19 +167,17 @@ class WCLP_My_Account {
 	}
 
 	/**
-	 * Queries the current customer's rented order items directly from
-	 * WooCommerce's own order item tables — no custom table is created.
-	 * wc_get_orders() first scopes to this customer's orders (works with
-	 * both HPOS and legacy post-based order storage), then a single query
-	 * pulls only the rent line items belonging to those orders.
+	 * Fetches and hydrates this customer's rented line items, via the shared
+	 * WCLP_Rentals query helper. wc_get_orders() first scopes to this
+	 * customer's orders (works with both HPOS and legacy post-based order
+	 * storage), then a single query pulls only the rent line items
+	 * belonging to those orders.
 	 *
 	 * @param int $customer_id Current user ID.
 	 *
 	 * @return array
 	 */
 	private function get_rentals_for_customer( $customer_id ) {
-		global $wpdb;
-
 		$order_ids = wc_get_orders(
 			array(
 				'customer_id' => $customer_id,
@@ -192,54 +190,22 @@ class WCLP_My_Account {
 			return array();
 		}
 
-		$placeholders = implode( ',', array_fill( 0, count( $order_ids ), '%d' ) );
-
-		$rows = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT
-					oi.order_item_id,
-					oi.order_id,
-					oi.order_item_name AS product_name,
-					pmonths.meta_value AS months,
-					pdiscount.meta_value AS discount_price,
-					pregular.meta_value AS regular_price
-				FROM {$wpdb->prefix}woocommerce_order_items oi
-				INNER JOIN {$wpdb->prefix}woocommerce_order_itemmeta ptype
-					ON ptype.order_item_id = oi.order_item_id AND ptype.meta_key = '_wclp_pricing_type'
-				LEFT JOIN {$wpdb->prefix}woocommerce_order_itemmeta pmonths
-					ON pmonths.order_item_id = oi.order_item_id AND pmonths.meta_key = '_wclp_months'
-				LEFT JOIN {$wpdb->prefix}woocommerce_order_itemmeta pdiscount
-					ON pdiscount.order_item_id = oi.order_item_id AND pdiscount.meta_key = '_wclp_discount_price'
-				LEFT JOIN {$wpdb->prefix}woocommerce_order_itemmeta pregular
-					ON pregular.order_item_id = oi.order_item_id AND pregular.meta_key = '_wclp_regular_price'
-				WHERE oi.order_item_type = 'line_item'
-					AND ptype.meta_value = 'rent'
-					AND oi.order_id IN ($placeholders)
-				ORDER BY oi.order_item_id DESC",
-				$order_ids
-			),
-			ARRAY_A
-		);
-
 		$rentals = array();
 
-		foreach ( (array) $rows as $row ) {
-			$order = wc_get_order( $row['order_id'] );
+		foreach ( WCLP_Rentals::get_rented_line_items( $order_ids ) as $row ) {
+			$hydrated = WCLP_Rentals::hydrate_row( $row );
 
-			if ( ! $order instanceof WC_Order ) {
+			if ( null === $hydrated ) {
 				continue;
 			}
 
-			$monthly_price = '' !== $row['discount_price'] ? $row['discount_price'] : $row['regular_price'];
-			$date_created  = $order->get_date_created();
-
 			$rentals[] = array(
-				'product'       => $row['product_name'],
-				'months'        => absint( $row['months'] ),
-				'monthly_price' => $monthly_price,
-				'order_date'    => $date_created ? $date_created->date_i18n( get_option( 'date_format' ) ) : '',
-				'status'        => wc_get_order_status_name( $order->get_status() ),
-				'view_url'      => $order->get_view_order_url(),
+				'product'       => $hydrated['product'],
+				'months'        => $hydrated['months'],
+				'monthly_price' => $hydrated['monthly_price'],
+				'order_date'    => $hydrated['order_date'],
+				'status'        => $hydrated['status'],
+				'view_url'      => $hydrated['order']->get_view_order_url(),
 			);
 		}
 
