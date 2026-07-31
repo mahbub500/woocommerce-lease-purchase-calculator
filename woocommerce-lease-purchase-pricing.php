@@ -3,7 +3,7 @@
  * Plugin Name:       WooCommerce Lease & Purchase Pricing
  * Description:       Adds unlimited lease/purchase pricing rows to WooCommerce simple products.
  * Version:           1.0.0
- * Author:            Your Name
+ * Author:            Mahbubur Rahman
  * Text Domain:       woocommerce-lease-purchase-pricing
  * Domain Path:       /languages
  * Requires Plugins:  woocommerce
