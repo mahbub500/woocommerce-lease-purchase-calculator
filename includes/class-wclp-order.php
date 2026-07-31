@@ -43,6 +43,14 @@ class WCLP_Order {
 		$pricing = $values[ WCLP_Cart::CART_ITEM_KEY ];
 		$is_rent = 'rent' === $pricing['pricing_type'];
 
+		// Hidden, locale-independent meta for reliable programmatic lookups
+		// (e.g. the Lease Orders admin list). Not shown to customers since
+		// wc_display_item_meta() skips underscore-prefixed keys.
+		$item->add_meta_data( '_wclp_pricing_type', $pricing['pricing_type'], true );
+		$item->add_meta_data( '_wclp_months', $is_rent ? absint( $pricing['months'] ) : 0, true );
+		$item->add_meta_data( '_wclp_regular_price', $pricing['regular_price'], true );
+		$item->add_meta_data( '_wclp_discount_price', $pricing['discount_price'], true );
+
 		$item->add_meta_data(
 			__( 'Pricing Type', 'woocommerce-lease-purchase-pricing' ),
 			$is_rent
