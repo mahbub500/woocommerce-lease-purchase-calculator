@@ -18,7 +18,11 @@ define( 'WCLP_PLUGIN_FILE', __FILE__ );
 define( 'WCLP_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WCLP_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
+require_once WCLP_PLUGIN_DIR . 'includes/class-wclp-install.php';
 require_once WCLP_PLUGIN_DIR . 'includes/class-wclp-plugin.php';
+
+register_activation_hook( __FILE__, array( 'WCLP_Install', 'activate' ) );
+register_deactivation_hook( __FILE__, array( 'WCLP_Install', 'deactivate' ) );
 
 /**
  * Returns the main plugin instance.

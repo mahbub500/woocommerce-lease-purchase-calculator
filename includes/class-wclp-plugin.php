@@ -66,6 +66,7 @@ final class WCLP_Plugin {
 			new WCLP_Admin_Lease_Orders();
 		} else {
 			new WCLP_Frontend();
+			new WCLP_My_Account();
 		}
 	}
 
@@ -78,6 +79,7 @@ final class WCLP_Plugin {
 		require_once WCLP_PLUGIN_DIR . 'includes/class-wclp-frontend.php';
 		require_once WCLP_PLUGIN_DIR . 'includes/class-wclp-cart.php';
 		require_once WCLP_PLUGIN_DIR . 'includes/class-wclp-order.php';
+		require_once WCLP_PLUGIN_DIR . 'includes/class-wclp-my-account.php';
 	}
 
 	/**
