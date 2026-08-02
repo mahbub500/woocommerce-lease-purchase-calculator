@@ -64,6 +64,7 @@ final class WCLP_Plugin {
 		new WCLP_Cart();
 		new WCLP_Order();
 		new WCLP_My_Account();
+		new WCLP_Price_Box_Shortcode();
 
 		if ( is_admin() ) {
 			new WCLP_Admin_Product();
@@ -84,6 +85,7 @@ final class WCLP_Plugin {
 		require_once WCLP_PLUGIN_DIR . 'includes/class-wclp-cart.php';
 		require_once WCLP_PLUGIN_DIR . 'includes/class-wclp-order.php';
 		require_once WCLP_PLUGIN_DIR . 'includes/class-wclp-my-account.php';
+		require_once WCLP_PLUGIN_DIR . 'includes/class-wclp-price-box-shortcode.php';
 	}
 
 	/**
