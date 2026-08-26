@@ -127,6 +127,13 @@ class WCLP_Price_Box_Shortcode {
 		$first       = $rent_options[ $first_key ];
 		$quote_email = get_option( 'admin_email' );
 
+		// Rent pills are always shown (so customers can see what's on
+		// offer), but only actually selectable when the "Enable Rent
+		// option" toggle is checked for this product. Otherwise "Koop"
+		// (Purchase) is the only selectable, and default, choice.
+		$rent_enabled  = WCLP_Admin_Product::is_rent_enabled( $product_id );
+		$default_value = $rent_enabled ? $first_key : 'purchase';
+
 		$this->instance++;
 		$box_id = 'wclp-pb-' . $product_id . '-' . $this->instance;
 
@@ -164,14 +171,19 @@ class WCLP_Price_Box_Shortcode {
 				<?php foreach ( $rent_options as $index => $row ) : ?>
 					<button
 						type="button"
-						class="wclp-pb-pill<?php echo $index === $first_key ? ' is-selected' : ''; ?>"
+						class="wclp-pb-pill<?php echo ( $rent_enabled && $index === $first_key ) ? ' is-selected' : ''; ?><?php echo ! $rent_enabled ? ' is-disabled' : ''; ?>"
 						data-value="<?php echo esc_attr( $index ); ?>"
 						data-was="<?php echo esc_attr( wc_price( $row['regular_price'] ) ); ?>"
 						data-now="<?php echo esc_attr( wc_price( $row['discount_price'] ) ); ?>"
+						<?php disabled( ! $rent_enabled ); ?>
 					><?php echo esc_html( absint( $row['months'] ) ); ?> <?php esc_html_e( 'mnd', 'woocommerce-lease-purchase-pricing' ); ?></button>
 				<?php endforeach; ?>
-				<button type="button" class="wclp-pb-pill" data-value="purchase"><?php esc_html_e( 'Koop', 'woocommerce-lease-purchase-pricing' ); ?></button>
+				<button type="button" class="wclp-pb-pill<?php echo ! $rent_enabled ? ' is-selected' : ''; ?>" data-value="purchase"><?php esc_html_e( 'Koop', 'woocommerce-lease-purchase-pricing' ); ?></button>
 			</div>
+
+			<?php if ( ! $rent_enabled ) : ?>
+				<p class="wclp-pb-rent-unavailable"><?php esc_html_e( 'Renting is currently not available for this product — purchase only.', 'woocommerce-lease-purchase-pricing' ); ?></p>
+			<?php endif; ?>
 
 			<ul class="wclp-pb-bullets">
 				<?php foreach ( WCLP_Admin_Product::get_bullet_points() as $bullet ) : ?>
@@ -181,7 +193,7 @@ class WCLP_Price_Box_Shortcode {
 
 			<form class="wclp-pb-actions" action="" method="post">
 				<input type="hidden" name="add-to-cart" value="<?php echo esc_attr( $product_id ); ?>" />
-				<input type="hidden" name="wclp_pricing_option" value="<?php echo esc_attr( $first_key ); ?>" />
+				<input type="hidden" name="wclp_pricing_option" value="<?php echo esc_attr( $default_value ); ?>" />
 				<a
 					class="wclp-pb-btn wclp-pb-btn-quote"
 					href="mailto:<?php echo esc_attr( $quote_email ); ?>?subject=<?php echo rawurlencode( sprintf( 'Offerte aanvraag: %s', $product->get_name() ) ); ?>"
@@ -264,6 +276,8 @@ class WCLP_Price_Box_Shortcode {
 			.wclp-pb-pills { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
 			.wclp-pb-pill { padding: 14px 18px; border: 1px solid #d8d5c8; border-radius: 6px; background: #fff; cursor: pointer; font-size: 14px; }
 			.wclp-pb-pill.is-selected { background: #f2f0e6; border-color: #b8b4a0; }
+			.wclp-pb-pill.is-disabled { opacity: 0.5; cursor: not-allowed; }
+			.wclp-pb-rent-unavailable { margin: -10px 0 20px; font-size: 13px; font-style: italic; color: #7a7666; }
 			.wclp-pb-bullets { list-style: none; margin: 0 0 24px; padding: 0; }
 			.wclp-pb-bullets li { position: relative; padding-left: 26px; margin-bottom: 8px; }
 			.wclp-pb-bullets li::before { content: "\2714"; position: absolute; left: 0; color: #4c7a2f; font-weight: 700; }

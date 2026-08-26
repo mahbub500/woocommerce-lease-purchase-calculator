@@ -27,6 +27,16 @@ class WCLP_Admin_Product {
 	const BULLET_POINTS_META_KEY = '_wclp_show_bullet_points';
 
 	/**
+	 * Post meta key for the "enable rent option" toggle. Unchecked by
+	 * default: Rent pricing rows still display on the product page, but
+	 * customers can only actually select/purchase them once an admin
+	 * explicitly opts the product in.
+	 *
+	 * @var string
+	 */
+	const RENT_ENABLED_META_KEY = '_wclp_enable_rent';
+
+	/**
 	 * Hooks everything up.
 	 */
 	public function __construct() {
@@ -74,6 +84,20 @@ class WCLP_Admin_Product {
 	}
 
 	/**
+	 * Whether renting is enabled for a product. Off by default — Rent
+	 * pricing rows still display on the product page either way, but
+	 * customers can only select/rent them once this is checked; see
+	 * WCLP_Frontend::is_option_selectable().
+	 *
+	 * @param int $product_id Product ID.
+	 *
+	 * @return bool
+	 */
+	public static function is_rent_enabled( $product_id ) {
+		return 'yes' === get_post_meta( $product_id, self::RENT_ENABLED_META_KEY, true );
+	}
+
+	/**
 	 * Renders the panel markup for the "Lease Pricing" tab.
 	 */
 	public function render_panel() {
@@ -86,6 +110,7 @@ class WCLP_Admin_Product {
 		}
 
 		$show_bullet_points = get_post_meta( $post->ID, self::BULLET_POINTS_META_KEY, true );
+		$rent_enabled       = self::is_rent_enabled( $post->ID );
 		?>
 		<div id="lease_pricing_data" class="panel woocommerce_options_panel">
 			<div class="options_group">
@@ -101,6 +126,19 @@ class WCLP_Admin_Product {
 						<?php esc_html_e( 'Show standard bullet points below pricing on the product page', 'woocommerce-lease-purchase-pricing' ); ?>
 					</label>
 				</p>
+				<p class="form-field wclp-enable-rent-field">
+					<label for="wclp_enable_rent">
+						<input
+							type="checkbox"
+							id="wclp_enable_rent"
+							name="wclp_enable_rent"
+							value="yes"
+							<?php checked( $rent_enabled, true ); ?>
+						/>
+						<?php esc_html_e( 'Enable Rent option on the product page', 'woocommerce-lease-purchase-pricing' ); ?>
+					</label>
+				</p>
+				<p class="description"><?php esc_html_e( 'Unchecked by default: the pricing rows below are still shown on the product page for reference, but customers can only purchase — Rent options are visible but not selectable. Check this to let customers actually rent the product.', 'woocommerce-lease-purchase-pricing' ); ?></p>
 				<p class="description"><?php esc_html_e( 'This is the fixed text customers will see (shared across all products):', 'woocommerce-lease-purchase-pricing' ); ?></p>
 				<ul class="wclp-bullet-points-preview">
 					<?php foreach ( self::get_bullet_points() as $bullet ) : ?>
@@ -251,10 +289,12 @@ class WCLP_Admin_Product {
 		if ( 'simple' !== $product_type ) {
 			delete_post_meta( $post_id, self::META_KEY );
 			delete_post_meta( $post_id, self::BULLET_POINTS_META_KEY );
+			delete_post_meta( $post_id, self::RENT_ENABLED_META_KEY );
 			return;
 		}
 
 		$this->save_bullet_points_toggle( $post_id );
+		$this->save_rent_enabled_toggle( $post_id );
 		$this->save_pricing_rows( $post_id );
 	}
 
@@ -267,6 +307,17 @@ class WCLP_Admin_Product {
 		$show = ! empty( $_POST['wclp_show_bullet_points'] ) ? 'yes' : 'no';
 
 		update_post_meta( $post_id, self::BULLET_POINTS_META_KEY, $show );
+	}
+
+	/**
+	 * Saves the "Enable Rent option" checkbox.
+	 *
+	 * @param int $post_id Product ID being saved.
+	 */
+	private function save_rent_enabled_toggle( $post_id ) {
+		$enabled = ! empty( $_POST['wclp_enable_rent'] ) ? 'yes' : 'no';
+
+		update_post_meta( $post_id, self::RENT_ENABLED_META_KEY, $enabled );
 	}
 
 	/**

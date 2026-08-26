@@ -80,10 +80,16 @@ class WCLP_Cart {
 	 * Retrieves and validates a single pricing row from product meta,
 	 * guarding against a tampered or stale index.
 	 *
+	 * Rent rows are always visible on the product page for reference, but
+	 * only actually selectable when the "Enable Rent option" toggle is
+	 * checked (see WCLP_Frontend::is_option_selectable()) — so a posted
+	 * rent row is also rejected here server-side, in case that front-end
+	 * restriction was bypassed (e.g. a hand-crafted request).
+	 *
 	 * @param int $product_id Product ID.
 	 * @param int $index      Row index as submitted from the product page.
 	 *
-	 * @return array|null Sanitized row data, or null if invalid/disabled.
+	 * @return array|null Sanitized row data, or null if invalid/disabled/not rentable.
 	 */
 	private function get_pricing_row( $product_id, $index ) {
 		$rows = get_post_meta( $product_id, WCLP_Admin_Product::META_KEY, true );
@@ -98,7 +104,7 @@ class WCLP_Cart {
 			return null;
 		}
 
-		return wp_parse_args(
+		$row = wp_parse_args(
 			$row,
 			array(
 				'type'           => 'purchase',
@@ -108,6 +114,12 @@ class WCLP_Cart {
 				'description'    => '',
 			)
 		);
+
+		if ( 'rent' === $row['type'] && ! WCLP_Admin_Product::is_rent_enabled( $product_id ) ) {
+			return null;
+		}
+
+		return $row;
 	}
 
 	/**
