@@ -140,8 +140,7 @@ class WCLP_Price_Box_Shortcode {
 		ob_start();
 		?>
 		<div id="<?php echo esc_attr( $box_id ); ?>" class="wclp-pb">
-			<h2 class="wclp-pb-title"><?php echo esc_html( $product->get_name() ); ?></h2>
-
+			
 			<div class="wclp-pb-prices">
 				<div class="wclp-pb-price-col">
 					<?php if ( '' !== $first['discount_price'] && (float) $first['discount_price'] < (float) $first['regular_price'] ) : ?>

@@ -63,3 +63,73 @@
 .wclp-bullet-points-preview li {
 	margin-bottom: 4px;
 }
+
+/*
+ * Callout box for the "Enable Rent option" toggle — this decides whether
+ * customers can actually rent the product at all, so it's styled to stand
+ * out from the rest of the (visually flat) options_group rather than blend
+ * in as just another checkbox row.
+ */
+.wclp-enable-rent-box {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin: 4px 0 16px;
+	padding: 12px 14px;
+	background: #fef8e7;
+	border: 1px solid #e8d48b;
+	border-left: 4px solid #dba617;
+	border-radius: 4px;
+	transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.wclp-enable-rent-box.is-checked {
+	background: #edf7ed;
+	border-color: #b8dab8;
+	border-left-color: #46b450;
+}
+
+#lease_pricing_data .wclp-enable-rent-field {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	margin: 0;
+}
+
+#lease_pricing_data .wclp-enable-rent-field label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	float: none;
+	width: auto;
+	padding-top: 0;
+	font-weight: 600;
+}
+
+#lease_pricing_data .wclp-enable-rent-field input[type="checkbox"] {
+	margin: 0;
+	width: 18px;
+	height: 18px;
+}
+
+.wclp-enable-rent-status {
+	flex-shrink: 0;
+	padding: 2px 10px;
+	border-radius: 999px;
+	font-size: 11px;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	color: #8a6d1a;
+	background: #f9e6a8;
+}
+
+.wclp-enable-rent-box.is-checked .wclp-enable-rent-status {
+	color: #1e6b1e;
+	background: #c8e8c8;
+}
+
+.wclp-enable-rent-box .description {
+	margin: 0;
+}

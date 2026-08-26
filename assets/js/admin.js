@@ -36,5 +36,18 @@
 				row.parentNode.removeChild( row );
 			}
 		} );
+
+		var enableRentCheckbox = document.getElementById( 'wclp_enable_rent' );
+		var enableRentBox       = panel.querySelector( '.wclp-enable-rent-box' );
+		var enableRentStatus    = panel.querySelector( '.wclp-enable-rent-status' );
+
+		if ( enableRentCheckbox && enableRentBox && enableRentStatus ) {
+			enableRentCheckbox.addEventListener( 'change', function () {
+				enableRentBox.classList.toggle( 'is-checked', enableRentCheckbox.checked );
+				enableRentStatus.textContent = enableRentCheckbox.checked
+					? enableRentStatus.getAttribute( 'data-rentable-text' )
+					: enableRentStatus.getAttribute( 'data-purchase-only-text' );
+			} );
+		}
 	} );
 }() );
