@@ -80,11 +80,13 @@ class WCLP_Cart {
 	 * Retrieves and validates a single pricing row from product meta,
 	 * guarding against a tampered or stale index.
 	 *
-	 * Rent rows are always visible on the product page for reference, but
-	 * only actually selectable when the "Enable Rent option" toggle is
-	 * checked (see WCLP_Frontend::is_option_selectable()) — so a posted
-	 * rent row is also rejected here server-side, in case that front-end
-	 * restriction was bypassed (e.g. a hand-crafted request).
+	 * The frontend deliberately shows and lets customers click every Rent
+	 * row regardless of the "Enable Rent option" toggle (no visual/disabled
+	 * state) — but a Rent row is still rejected here, server-side, when that
+	 * toggle is off. A rejected selection falls through as an ordinary
+	 * purchase item at the product's own price (see add_cart_item_data()),
+	 * so the toggle is what actually decides whether the product can be
+	 * rented.
 	 *
 	 * @param int $product_id Product ID.
 	 * @param int $index      Row index as submitted from the product page.

@@ -28,9 +28,10 @@ class WCLP_Admin_Product {
 
 	/**
 	 * Post meta key for the "enable rent option" toggle. Unchecked by
-	 * default: Rent pricing rows still display on , but
-	 * customers can only actually select/purchase them once an admin
-	 * explicitly opts the product in.
+	 * default: Rent pricing rows still display and are clickable on the
+	 * product page either way (no disabled/visual state there), but a Rent
+	 * selection is only actually honored at checkout — see
+	 * WCLP_Cart::get_pricing_row() — once an admin explicitly checks this.
 	 *
 	 * @var string
 	 */
@@ -85,9 +86,9 @@ class WCLP_Admin_Product {
 
 	/**
 	 * Whether renting is enabled for a product. Off by default — Rent
-	 * pricing rows still display on the product page either way, but
-	 * customers can only select/rent them once this is checked; see
-	 * WCLP_Frontend::is_option_selectable().
+	 * pricing rows still display and are clickable on the product page
+	 * either way, but a Rent selection is only actually honored at
+	 * checkout once this is checked; see WCLP_Cart::get_pricing_row().
 	 *
 	 * @param int $product_id Product ID.
 	 *
@@ -134,7 +135,7 @@ class WCLP_Admin_Product {
 							<?php echo $rent_enabled ? esc_html__( 'Rentable', 'woocommerce-lease-purchase-pricing' ) : esc_html__( 'Purchase only', 'woocommerce-lease-purchase-pricing' ); ?>
 						</span>
 					</p>
-					<p class="description"><?php esc_html_e( 'Unchecked by default: the pricing rows below are still shown on the product page for reference, but customers can only purchase — Rent options are visible but not selectable. Check this to let customers actually rent the product.', 'woocommerce-lease-purchase-pricing' ); ?></p>
+					<p class="description"><?php esc_html_e( 'Unchecked by default: the pricing rows below are still shown and clickable on the product page either way, but customers can only actually complete a purchase — a Rent selection is not honored at checkout until you check this.', 'woocommerce-lease-purchase-pricing' ); ?></p>
 				</div>
 
 				<p class="form-field wclp-show-bullet-points-field">

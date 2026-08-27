@@ -120,16 +120,11 @@ class WCLP_Frontend {
 	}
 
 	/**
-	 * Returns the full set of pricing options for a product: the synthetic
-	 * Purchase option first, then every enabled Rent row from product meta.
-	 * Purchase is only shown alongside at least one Rent option — a product
-	 * with no lease pricing configured shows no box at all and behaves like
-	 * a normal WooCommerce product.
-	 *
-	 * Rent rows are always included here (and always visible on the
-	 * frontend) regardless of the "Enable Rent option" toggle — that toggle
-	 * only controls whether a Rent option can actually be selected/rented;
-	 * see is_option_selectable().
+	 * Returns the full set of selectable pricing options for a product: the
+	 * synthetic Purchase option first, then every enabled Rent row from
+	 * product meta. Purchase is only shown alongside at least one Rent
+	 * option — a product with no lease pricing configured shows no box at
+	 * all and behaves like a normal WooCommerce product.
 	 *
 	 * @param WC_Product $product Product object.
 	 *
@@ -152,42 +147,6 @@ class WCLP_Frontend {
 	}
 
 	/**
-	 * Whether a given pricing row can actually be selected. Purchase is
-	 * always selectable; a Rent row is only selectable when the "Enable
-	 * Rent option" toggle is checked for this product.
-	 *
-	 * @param WC_Product $product Product object.
-	 * @param array      $row     Pricing row data.
-	 *
-	 * @return bool
-	 */
-	private function is_option_selectable( WC_Product $product, array $row ) {
-		$is_rent = isset( $row['type'] ) && 'rent' === $row['type'];
-
-		return ! $is_rent || WCLP_Admin_Product::is_rent_enabled( $product->get_id() );
-	}
-
-	/**
-	 * Returns the key of the option that should be selected by default: the
-	 * first selectable option (Purchase, when Rent isn't enabled), falling
-	 * back to the very first option if none are selectable.
-	 *
-	 * @param WC_Product $product Product object.
-	 * @param array      $options Pricing options, as returned by get_pricing_options().
-	 *
-	 * @return int|string
-	 */
-	private function get_default_option_key( WC_Product $product, array $options ) {
-		foreach ( $options as $key => $row ) {
-			if ( $this->is_option_selectable( $product, $row ) ) {
-				return $key;
-			}
-		}
-
-		return array_key_first( $options );
-	}
-
-	/**
 	 * Renders the pricing box for the current product, if it has any
 	 * enabled lease pricing rows.
 	 */
@@ -204,12 +163,12 @@ class WCLP_Frontend {
 			return;
 		}
 
-		$default_key = $this->get_default_option_key( $product, $enabled_rows );
+		$default_key = array_key_first( $enabled_rows );
 		?>
 		<div class="wclp-pricing-box">
 			<?php
 			foreach ( $enabled_rows as $index => $row ) {
-				$this->render_option( $product->get_id(), $index, $row, $index === $default_key, ! $this->is_option_selectable( $product, $row ) );
+				$this->render_option( $product->get_id(), $index, $row, $index === $default_key );
 			}
 			?>
 		</div>
@@ -259,7 +218,7 @@ class WCLP_Frontend {
 			return;
 		}
 		?>
-		<input type="hidden" id="wclp_selected_pricing_option" name="wclp_pricing_option" value="<?php echo esc_attr( $this->get_default_option_key( $product, $enabled_rows ) ); ?>" />
+		<input type="hidden" id="wclp_selected_pricing_option" name="wclp_pricing_option" value="<?php echo esc_attr( array_key_first( $enabled_rows ) ); ?>" />
 		<?php
 	}
 
@@ -284,9 +243,8 @@ class WCLP_Frontend {
 			return $text;
 		}
 
-		$default_key = $this->get_default_option_key( $product, $enabled_rows );
-		$default_row = $enabled_rows[ $default_key ];
-		$type        = isset( $default_row['type'] ) && 'rent' === $default_row['type'] ? 'rent' : 'purchase';
+		$first_row = reset( $enabled_rows );
+		$type      = isset( $first_row['type'] ) && 'rent' === $first_row['type'] ? 'rent' : 'purchase';
 
 		return 'rent' === $type
 			? __( 'Rent Now', 'woocommerce-lease-purchase-pricing' )
@@ -294,15 +252,14 @@ class WCLP_Frontend {
 	}
 
 	/**
-	 * Renders a single pricing option.
+	 * Renders a single selectable pricing option.
 	 *
 	 * @param int        $product_id  Product ID (used to build a unique input id).
 	 * @param int|string $index       This row's original key in product meta ('purchase', or a numeric rent-row key) — also the radio value.
 	 * @param array      $row         Pricing row data.
 	 * @param bool       $is_selected Whether this option should be checked by default.
-	 * @param bool       $is_disabled Whether this option is shown for reference only and can't be selected (a Rent row while "Enable Rent option" is off).
 	 */
-	private function render_option( $product_id, $index, $row, $is_selected = false, $is_disabled = false ) {
+	private function render_option( $product_id, $index, $row, $is_selected = false ) {
 		$type           = isset( $row['type'] ) && 'rent' === $row['type'] ? 'rent' : 'purchase';
 		$regular_price  = isset( $row['regular_price'] ) ? $row['regular_price'] : '';
 		$discount_price = isset( $row['discount_price'] ) ? $row['discount_price'] : '';
@@ -318,7 +275,7 @@ class WCLP_Frontend {
 			$months_label = sprintf( _n( '%s Month', '%s Months', $months, 'woocommerce-lease-purchase-pricing' ), number_format_i18n( $months ) );
 		}
 		?>
-		<div class="wclp-pricing-option<?php echo $is_disabled ? ' wclp-option-disabled' : ''; ?>">
+		<div class="wclp-pricing-option">
 			<input
 				type="radio"
 				id="<?php echo esc_attr( $input_id ); ?>"
@@ -326,7 +283,6 @@ class WCLP_Frontend {
 				value="<?php echo esc_attr( $index ); ?>"
 				data-type="<?php echo esc_attr( $type ); ?>"
 				<?php checked( $is_selected ); ?>
-				<?php disabled( $is_disabled ); ?>
 			/>
 			<label for="<?php echo esc_attr( $input_id ); ?>" class="wclp-option-content">
 				<span class="wclp-option-heading">
@@ -353,10 +309,6 @@ class WCLP_Frontend {
 						</span>
 					<?php endif; ?>
 				</span>
-
-				<?php if ( $is_disabled ) : ?>
-					<span class="wclp-option-unavailable"><?php esc_html_e( 'Not available to rent', 'woocommerce-lease-purchase-pricing' ); ?></span>
-				<?php endif; ?>
 			</label>
 		</div>
 		<?php

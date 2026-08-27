@@ -126,27 +126,6 @@
 	font-size: 1.05em;
 }
 
-.wclp-pricing-option.wclp-option-disabled .wclp-option-content {
-	cursor: not-allowed;
-	opacity: 0.55;
-}
-
-.wclp-pricing-option.wclp-option-disabled:hover .wclp-option-content {
-	background: none;
-}
-
-.wclp-pricing-option.wclp-option-disabled input[type="radio"] {
-	cursor: not-allowed;
-}
-
-.wclp-option-unavailable {
-	flex-basis: 100%;
-	margin-top: 2px;
-	font-size: 0.78em;
-	font-style: italic;
-	color: var(--wclp-text-muted);
-}
-
 @media screen and (max-width: 480px) {
 	.wclp-option-content {
 		padding: 12px 14px 12px 42px;
